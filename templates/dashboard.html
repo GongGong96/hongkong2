@@ -5,7 +5,7 @@
 {% block content %}
 <div class="page-header">
   <h1>Dashboard</h1>
-  <p>Ringkasan data historis HK · SGP · SDY dan status analisis terkini</p>
+  <p>Ringkasan data historis HK · SGP · SDY LOTTO dan status analisis terkini · <strong style="color:var(--accent-blue);">Database: Supabase ☁️</strong></p>
 </div>
 
 <!-- Stat Cards: Total Data per Kategori -->
@@ -32,6 +32,36 @@
     <div class="stat-meta">Ranking tersimpan</div>
   </div>
 </div>
+
+{% if eval_summary and eval_summary.total > 0 %}
+<!-- Evaluasi Model -->
+<div class="page-header" style="margin-top:8px;">
+  <h2>📊 Ringkasan Evaluasi Model</h2>
+  <p>Hasil benchmark yang tersimpan di database</p>
+</div>
+<div class="stats-grid mb-24">
+  <div class="stat-card blue">
+    <div class="stat-label">TOTAL EVALUASI</div>
+    <div class="stat-value" style="color:var(--accent-blue)">{{ eval_summary.total }}</div>
+    <div class="stat-meta">Pasaran diuji</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-label">TEMBUS 2D</div>
+    <div class="stat-value" style="color:var(--accent-green)">{{ eval_summary.hits_2d }}</div>
+    <div class="stat-meta">{{ eval_summary.pct_2d }}% hit rate</div>
+  </div>
+  <div class="stat-card purple">
+    <div class="stat-label">AVG DIGIT COCOK</div>
+    <div class="stat-value" style="color:var(--accent-purple)">{{ eval_summary.avg_digit }}/4</div>
+    <div class="stat-meta">Per prediksi top-1</div>
+  </div>
+  <div class="stat-card hk">
+    <div class="stat-label">METODE TERBAIK</div>
+    <div class="stat-value hk" style="font-size:20px;">{{ eval_summary.best_method }}</div>
+    <div class="stat-meta">Berdasarkan hit 2D</div>
+  </div>
+</div>
+{% endif %}
 
 <!-- Ringkasan Statistik per Kategori -->
 <div class="grid-3 mb-24">
@@ -65,7 +95,7 @@
 <div class="card">
   <div class="flex items-center justify-between mb-16">
     <div class="card-title mb-0">Data Keluaran Terbaru</div>
-    <a href="{{ url_for('input_data.index') }}" class="btn btn-ghost btn-sm">Lihat Semua →</a>
+    <a href="{{ url_for('input_data.index') }}" class="btn btn-ghost btn-sm" style="font-size:11px; padding:4px 10px;">Lihat Semua Riwayat ➔</a>
   </div>
 
   <!-- Susun per tanggal -->
@@ -78,7 +108,6 @@
           {% for kat in categories %}
           <th><span class="badge badge-{{ kat.lower() }}">{{ kat.replace('_', ' ') }}</span></th>
           {% endfor %}
-          <th style="text-align:right;">Aksi</th>
         </tr>
       </thead>
       <tbody>
@@ -105,12 +134,6 @@
             {% else %}<span class="text-muted">—</span>{% endif %}
           </td>
           {% endfor %}
-          <td style="text-align:right;">
-            <!-- Tombol Edit yg trigger Modal -->
-            <button class="btn btn-ghost btn-sm" onclick='openEditModal("{{ tgl }}", "{{ info.hari }}", {{ info | tojson }})'>
-              ✏️ Edit
-            </button>
-          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -118,61 +141,4 @@
   </div>
 </div>
 
-<!-- Modal Edit Dashboard -->
-<div id="editModal" class="modal-overlay">
-  <div class="modal-content card">
-    <div class="flex items-center justify-between mb-16">
-      <h3 class="card-title mb-0" style="color:var(--text-primary); font-size:16px;">Edit Data Keluaran</h3>
-      <button class="btn btn-ghost btn-sm" style="padding:4px 8px;" onclick="closeEditModal()">✕</button>
-    </div>
-    
-    <form action="{{ url_for('dashboard.edit') }}" method="POST">
-      <div class="grid-2">
-        <div class="form-group">
-          <label class="form-label">Tanggal</label>
-          <input type="date" name="tanggal" id="editTanggal" class="form-control" required readonly style="opacity: 0.7; cursor: not-allowed;">
-        </div>
-        <div class="form-group">
-          <label class="form-label">Hari</label>
-          <input type="text" name="hari" id="editHari" class="form-control" required>
-        </div>
-      </div>
-
-      <div class="grid-3 mt-16" style="margin-bottom:24px;">
-        {% for kat in categories %}
-        <div class="form-group mb-0">
-          <label class="form-label" style="color:var(--{{ kat.lower() }}-color);">{{ kat.replace('_', ' ') }}</label>
-          <input type="text" name="nilai_{{ kat }}" id="edit_{{ kat }}" class="form-control mono" maxlength="4" placeholder="0000">
-        </div>
-        {% endfor %}
-      </div>
-
-      <div class="flex justify-between items-center" style="border-top:1px solid var(--border); padding-top:16px;">
-        <span class="text-sm text-muted">Data akan otomatis dianalisis setelah disimpan.</span>
-        <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<script>
-function openEditModal(tanggal, hari, info) {
-    document.getElementById('editModal').classList.add('active');
-    document.getElementById('editTanggal').value = tanggal;
-    document.getElementById('editHari').value = hari;
-    
-    // Set values based on categories
-    {% for kat in categories %}
-    if (info["{{ kat }}"] && info["{{ kat }}"] !== '-') {
-        document.getElementById('edit_{{ kat }}').value = info["{{ kat }}"];
-    } else {
-        document.getElementById('edit_{{ kat }}').value = "";
-    }
-    {% endfor %}
-}
-
-function closeEditModal() {
-    document.getElementById('editModal').classList.remove('active');
-}
-</script>
 {% endblock %}

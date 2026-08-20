@@ -1,129 +1,155 @@
 {% extends "base.html" %}
-{% block title %}Input Data{% endblock %}
+{% block title %}Input Data Manual{% endblock %}
 {% block topbar_title %}Manajemen Data Historis{% endblock %}
 
 {% block content %}
 <div class="page-header">
-  <h1>Input Data Historis</h1>
-  <p>Tambah atau lihat data keluaran nomor HK · SGP · SDY</p>
+  <h1>Input Data Manual</h1>
+  <p>Tambahkan data keluaran — input 4 kategori sekaligus dalam 1x klik · Database: <strong style="color:var(--accent-blue);">Supabase ☁️</strong></p>
 </div>
 
-<div class="grid-2 mb-24" style="align-items:start;">
-
-  <!-- Form tambah data -->
+<div class="grid-2" style="align-items:start;">
+  
+  <!-- Form Bulk Input -->
   <div class="card">
-    <div class="card-title">➕ Tambah Data Baru</div>
-    <form method="POST" action="{{ url_for('input_data.tambah') }}">
-
-      <div class="grid-2">
-        <div class="form-group">
-          <label class="form-label" for="tanggal">Tanggal</label>
-          <input type="date" id="tanggal" name="tanggal" class="form-control" required
-                 value="{{ ''|default('') }}">
+    <div class="card-title">📝 Input Data Harian (Bulk)</div>
+    <div style="font-size:11.5px; color:var(--text-muted); margin-bottom:16px; line-height:1.6;">
+      Masukkan hasil keluaran untuk <strong>semua pasaran sekaligus</strong> dalam satu tanggal. Kosongkan field jika pasaran tersebut tidak ada keluaran (libur).
+    </div>
+    
+    <form method="POST" action="{{ url_for('input_data.index') }}">
+      <input type="hidden" name="mode" value="bulk">
+      
+      <!-- Tanggal & Hari -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px;">
+        <div>
+          <label style="display:block; font-size:11px; color:var(--text-muted); margin-bottom:6px; font-weight:600;">TANGGAL</label>
+          <input type="date" name="tanggal" class="form-control" required style="width:100%;">
         </div>
-        <div class="form-group">
-          <label class="form-label" for="hari">Hari</label>
-          <select id="hari" name="hari" class="form-control">
-            <option value="">— pilih hari —</option>
-            {% for h in ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu','Minggu'] %}
+        <div>
+          <label style="display:block; font-size:11px; color:var(--text-muted); margin-bottom:6px; font-weight:600;">HARI</label>
+          <select name="hari" class="form-control" required style="width:100%;" id="hariSelect">
+            {% for h in hari_list %}
             <option value="{{ h }}">{{ h }}</option>
             {% endfor %}
           </select>
         </div>
       </div>
-
-      <div class="grid-4" style="margin-top:4px; display: grid; grid-template-columns: repeat({{ categories|length }}, 1fr); gap: 20px;">
+      
+      <!-- 4 Kategori Input Fields -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px;">
         {% for kat in categories %}
-        <div class="form-group">
-          <label class="form-label" for="nilai_{{ kat }}" style="color:var(--{{ kat.lower() }}-color)">
-            {% if kat == 'HK' %}🟡 HK
-            {% elif kat == 'HK_LOTTO' %}🔴 HK LOTTO
-            {% elif kat == 'SGP' %}🟢 SGP
-            {% elif kat == 'SDY' %}🟣 SDY
-            {% else %}⚪ {{ kat.replace('_', ' ') }}
-            {% endif %} (4D)
+        {% set colors = {'HK': '#f6ad55', 'HK_LOTTO': '#fc8181', 'SGP': '#68d391', 'SDY_LOTTO': '#b794f4'} %}
+        <div style="background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:10px; padding:14px; border-left:3px solid {{ colors.get(kat, '#63b3ed') }};">
+          <label style="display:flex; align-items:center; gap:6px; font-size:12px; color:{{ colors.get(kat, '#63b3ed') }}; margin-bottom:8px; font-weight:700;">
+            <span class="badge badge-{{ kat.lower() }}" style="font-size:10px;">{{ kat.replace('_', ' ') }}</span>
           </label>
-          <input type="text" id="nilai_{{ kat }}" name="nilai_{{ kat }}" class="form-control mono"
-                 maxlength="4" pattern="\d{4}" placeholder="—">
+          <input type="text" 
+                 name="nilai_{{ kat }}" 
+                 class="form-control" 
+                 placeholder="— kosong jika libur —" 
+                 maxlength="4" 
+                 pattern="\d{4}"
+                 style="width:100%; font-size:22px; font-family:'JetBrains Mono', monospace; letter-spacing:6px; text-align:center; padding:10px;">
         </div>
         {% endfor %}
       </div>
 
-      <div style="font-size:11px; color:var(--text-muted); margin-bottom:14px;">
-        💡 Kosongkan kolom SGP jika hari Selasa / Kamis / Jumat (tidak ada keluaran)
-      </div>
-
-      <button type="submit" class="btn btn-primary w-full">
-        ✅ Simpan & Analisis Otomatis
+      <button type="submit" class="btn btn-primary" style="width:100%; height:44px; font-size:14px;">
+        💾 Simpan Semua Data Sekaligus
       </button>
+      
+      <div style="font-size:10px; color:var(--text-muted); text-align:center; margin-top:8px;">
+        Data yang sudah ada akan otomatis di-update (upsert). Kosongkan field = tidak diinput.
+      </div>
     </form>
   </div>
 
-  <!-- Info panel -->
-  <div>
-    <div class="card" style="margin-bottom:16px;">
-      <div class="card-title">ℹ️ Info Keluaran</div>
-      <div style="font-size:13px; color:var(--text-secondary); line-height:1.8;">
-        <div>🟡 <strong style="color:var(--hk-color)">HK</strong> — Setiap hari (Senin–Minggu)</div>
-        <div>🔴 <strong style="color:var(--hk_lotto-color)">HK LOTTO</strong> — Setiap hari (Senin–Minggu)</div>
-        <div>🟢 <strong style="color:var(--sgp-color)">SGP</strong> — Rabu, Sabtu, Minggu, Senin</div>
-        <div>🟣 <strong style="color:var(--sdy-color)">SDY</strong> — Setiap hari (Senin–Minggu)</div>
-      </div>
-    </div>
-    <div class="disclaimer-banner">
-      ⚠️ Setiap kali data baru disimpan, sistem akan otomatis menjalankan Uji Chi-square dan memperbarui Ranking Probabilitas.
+  <!-- Tabel Riwayat Data -->
+  <div class="card">
+    <div class="card-title">📚 Riwayat Data Terakhir (Bisa Diedit/Hapus)</div>
+    
+    <div class="table-wrapper" style="max-height: 500px; overflow-y: auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Tanggal</th>
+            <th>Kategori</th>
+            <th>Nilai (4D)</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in riwayat %}
+          <tr>
+            <td class="mono" style="font-size:12px;">{{ row.tanggal }}<br><span style="color:var(--text-muted);font-size:10px;">{{ row.hari }}</span></td>
+            <td><span class="badge badge-{{ row.kategori.lower() }}">{{ row.kategori }}</span></td>
+            
+            <!-- Tampilan Data -->
+            <td id="view-{{ row.id }}">
+              <span class="font-mono" style="font-size:16px; font-weight:700;">{{ row.nilai }}</span>
+            </td>
+            
+            <!-- Tampilan Form Edit (Sembunyi) -->
+            <td id="edit-{{ row.id }}" style="display:none;">
+              <form method="POST" action="{{ url_for('input_data.edit', id=row.id) }}" style="display:flex; gap:4px;">
+                <input type="text" name="nilai" value="{{ row.nilai }}" class="form-control" style="width:70px; padding:4px; font-size:14px; text-align:center;" maxlength="4" required>
+                <button type="submit" class="btn btn-sm btn-primary">✔</button>
+                <button type="button" class="btn btn-sm" onclick="toggleEdit({{ row.id }})">✖</button>
+              </form>
+            </td>
+
+            <td id="actions-{{ row.id }}">
+              <div style="display:flex; gap:6px;">
+                <!-- Tombol Edit -->
+                <button class="btn btn-sm" style="background:rgba(99,179,237,0.1); color:var(--accent-blue); padding:4px 8px;" onclick="toggleEdit({{ row.id }})">✏️</button>
+                
+                <!-- Tombol Hapus -->
+                <form method="POST" action="{{ url_for('input_data.delete', id=row.id) }}" onsubmit="return confirm('Yakin ingin menghapus data ini?');" style="margin:0;">
+                  <button type="submit" class="btn btn-sm" style="background:rgba(252,129,129,0.1); color:var(--accent-red); padding:4px 8px;">🗑️</button>
+                </form>
+              </div>
+            </td>
+            
+            <!-- Placeholder aksi saat edit -->
+            <td id="editing-actions-{{ row.id }}" style="display:none;">
+              <span style="font-size:10px; color:var(--text-muted);">Sedang mengedit...</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
   </div>
+
 </div>
 
-<!-- Tabel data historis lengkap -->
-<div class="card">
-  <div class="flex items-center justify-between mb-16">
-    <div class="card-title mb-0">📋 Riwayat Data Lengkap ({{ table_rows|length }} tanggal)</div>
-  </div>
-  <div class="table-wrapper">
-    <table>
-      <thead>
-        <tr>
-          <th>Tanggal</th>
-          <th>Hari</th>
-          {% for kat in categories %}
-          <th><span class="badge badge-{{ kat.lower() }}">{{ kat.replace('_', ' ') }}</span></th>
-          {% endfor %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in table_rows %}
-        <tr>
-          <td class="mono">{{ row.tanggal }}</td>
-          <td>{{ row.hari or '—' }}</td>
-          {% for kat in categories %}
-          <td>
-            {% if row[kat] is defined and row[kat] %}
-            <span class="font-mono" style="color:var(--{{ kat.lower() }}-color);font-weight:700;">{{ row[kat] }}</span>
-            {% else %}<span class="text-muted">—</span>{% endif %}
-          </td>
-          {% endfor %}
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-
-{% endblock %}
-
-{% block scripts %}
 <script>
-  // Auto-fill hari from tanggal
-  document.getElementById('tanggal').addEventListener('change', function() {
-    const days = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-    const d = new Date(this.value + 'T00:00:00');
-    const hariSel = document.getElementById('hari');
-    const hariName = days[d.getDay()];
-    for (let opt of hariSel.options) {
-      if (opt.value === hariName) { hariSel.value = hariName; break; }
-    }
-  });
+function toggleEdit(id) {
+  const viewNilai = document.getElementById('view-' + id);
+  const editNilai = document.getElementById('edit-' + id);
+  const actions = document.getElementById('actions-' + id);
+  const editingActions = document.getElementById('editing-actions-' + id);
+
+  if (viewNilai.style.display === 'none') {
+    viewNilai.style.display = '';
+    editNilai.style.display = 'none';
+    actions.style.display = '';
+    editingActions.style.display = 'none';
+  } else {
+    viewNilai.style.display = 'none';
+    editNilai.style.display = '';
+    actions.style.display = 'none';
+    editingActions.style.display = '';
+  }
+}
+
+// Auto-detect hari dari tanggal
+document.querySelector('input[name="tanggal"]').addEventListener('change', function() {
+  const date = new Date(this.value);
+  const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const hari = days[date.getDay()];
+  document.getElementById('hariSelect').value = hari;
+});
 </script>
 {% endblock %}

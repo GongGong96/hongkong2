@@ -12,6 +12,16 @@
   ⚠️ <strong>Disclaimer:</strong> Skor dan prediksi ini bersifat deskriptif berbasis data historis untuk keperluan pembelajaran statistik, bukan jaminan atau panduan untuk hasil aktual.
 </div>
 
+{% if tanggal_filter %}
+<div style="background:rgba(255, 235, 59, 0.1); border:1px solid rgba(255, 235, 59, 0.4); border-left:4px solid #facc15; border-radius:8px; padding:16px; margin-bottom:24px; display:flex; justify-content:space-between; align-items:center;">
+  <div>
+    <h3 style="margin:0 0 4px 0; color:#facc15; font-size:15px;">🕒 Mode Riwayat Aktif</h3>
+    <p style="margin:0; font-size:13px; color:var(--text-secondary);">Anda sedang melihat arsip 20 prediksi teratas yang dihasilkan pada tanggal <strong>{{ tanggal_filter }}</strong>.</p>
+  </div>
+  <a href="{{ url_for('hasil_analisis.index', kat=kategori, metode=metode, tab=tab) }}" class="btn btn-primary btn-sm" style="background:#facc15; color:#000;">Kembali ke Prediksi Terkini</a>
+</div>
+{% endif %}
+
 <!-- Tab Filter Utama (Kategori & Metode) -->
 <div class="flex items-center justify-between mb-24" style="flex-wrap:wrap; gap:16px;">
   <div class="flex items-center gap-16" style="flex-wrap:wrap;">
@@ -35,6 +45,9 @@
         <a href="?kat={{ kategori }}&metode=simple&tab={{ tab }}" style="text-decoration:none;">
           <button class="tab-btn {% if metode == 'simple' %}active{% endif %}">📊 Simple</button>
         </a>
+        <a href="?kat={{ kategori }}&metode=hibrida&tab={{ tab }}" style="text-decoration:none;">
+          <button class="tab-btn {% if metode == 'hibrida' %}active{% endif %}" style="border-color:var(--accent-purple); color:var(--accent-purple);">🔥 Hibrida (Super)</button>
+        </a>
       </div>
     </div>
   </div>
@@ -48,6 +61,9 @@
       </a>
       <a href="?kat={{ kategori }}&metode={{ metode }}&tab=ganjilgenap" style="text-decoration:none;">
         <button class="tab-btn {% if tab == 'ganjilgenap' %}active{% endif %}">⚖️ Ganjil / Genap</button>
+      </a>
+      <a href="?kat={{ kategori }}&metode={{ metode }}&tab=hotcold" style="text-decoration:none;">
+        <button class="tab-btn {% if tab == 'hotcold' %}active{% endif %}">🔥 Hot & Cold</button>
       </a>
       <a href="?kat={{ kategori }}&metode={{ metode }}&tab=prediksi" style="text-decoration:none;">
         <button class="tab-btn {% if tab == 'prediksi' %}active{% endif %}">🔮 Prediksi Gabungan</button>
@@ -65,6 +81,16 @@
       <div style="font-size:13px;font-weight:700;color:var(--accent-blue);margin-bottom:4px;">Metode Weighted (Bobot Eksponensial)</div>
       <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.7;">
         Data keluaran <strong>terbaru diberi bobot lebih besar</strong> menggunakan rumus peluruhan eksponensial <span style="font-family:'JetBrains Mono';font-size:12px;color:var(--accent-blue);">bobot = 0.9^(N-1-i)</span>. Cocok untuk analisis tren jangka pendek.
+      </div>
+    </div>
+  </div>
+  {% elif metode == 'hibrida' %}
+  <div style="display:flex;gap:12px;align-items:flex-start;background:rgba(183,148,244,0.06);border:1px solid rgba(183,148,244,0.3);border-radius:10px;padding:14px 18px;margin-bottom:24px;">
+    <div style="font-size:22px;flex-shrink:0;">🔥</div>
+    <div>
+      <div style="font-size:13px;font-weight:700;color:var(--accent-purple);margin-bottom:4px;">Metode Hibrida (Super Gabungan)</div>
+      <div style="font-size:12.5px;color:var(--text-secondary);line-height:1.7;">
+        Menggabungkan 3 algoritma maut: <strong>40% Transisi Pola (Markov)</strong>, <strong>40% Frekuensi Berbobot</strong>, dan <strong>20% Angka Telat (Gap)</strong>, serta difilter dengan kecocokan pola Ganjil-Genap. Cocok untuk prediksi akurasi tinggi.
       </div>
     </div>
   </div>
@@ -145,6 +171,7 @@
     </div>
   </div>
 </div>
+
 {% endif %}
 
 
@@ -256,7 +283,107 @@
 {% endif %}
 
 
-<!-- ════════ TAB 3: PREDIKSI GABUNGAN ════════ -->
+<!-- ════════ TAB 3: HOT & COLD NUMBERS ════════ -->
+{% if tab == 'hotcold' %}
+<div class="stats-grid mb-24">
+  <div class="stat-card hk">
+    <div class="stat-label">🔥 WINDOW ANALISIS</div>
+    <div class="stat-value hk">{{ hot_cold.window }} Hari</div>
+    <div class="stat-meta">Data terakhir yang dianalisis</div>
+  </div>
+  <div class="stat-card green">
+    <div class="stat-label">TOTAL DIGIT HOT</div>
+    <div class="stat-value" style="color:var(--accent-green);">{{ hot_cold.per_posisi.ribuan.hot|length + hot_cold.per_posisi.ratusan.hot|length + hot_cold.per_posisi.puluhan.hot|length + hot_cold.per_posisi.satuan.hot|length }}</div>
+    <div class="stat-meta">Di atas rata-rata frekuensi</div>
+  </div>
+  <div class="stat-card blue">
+    <div class="stat-label">TOTAL DIGIT COLD</div>
+    <div class="stat-value" style="color:var(--accent-blue);">{{ hot_cold.per_posisi.ribuan.cold|length + hot_cold.per_posisi.ratusan.cold|length + hot_cold.per_posisi.puluhan.cold|length + hot_cold.per_posisi.satuan.cold|length }}</div>
+    <div class="stat-meta">Tidak muncul sama sekali</div>
+  </div>
+</div>
+
+<div class="grid-2 mb-24" style="align-items:start;">
+  <!-- Hot/Cold per Posisi -->
+  <div class="card">
+    <div class="card-title">🔥🧊 Digit Hot & Cold per Posisi</div>
+    <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:16px;">
+      <strong>🔥 Hot</strong> = muncul di atas rata-rata dalam {{ hot_cold.window }} hari terakhir &nbsp;|&nbsp;
+      <strong>🧊 Cold</strong> = tidak muncul sama sekali
+    </div>
+    
+    {% set posisi_order = ['ribuan', 'ratusan', 'puluhan', 'satuan'] %}
+    {% for pos in posisi_order %}
+    {% set hc = hot_cold.per_posisi[pos] %}
+    <div style="margin-bottom:18px; padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,0.04);">
+      <div style="font-weight:600; text-transform:uppercase; font-size:12px; color:var(--text-secondary); margin-bottom:8px;">{{ pos }}</div>
+      
+      <div style="margin-bottom:8px;">
+        <span style="font-size:10px; color:var(--text-muted); display:block; margin-bottom:4px;">🔥 HOT (Sering Muncul)</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          {% for d in hc.hot %}
+          <div style="text-align:center;">
+            <div class="digit-box" style="background:rgba(239,68,68,0.15); border-color:rgba(239,68,68,0.5); color:#f87171; width:36px; height:40px; font-size:18px; line-height:40px;">{{ d }}</div>
+            <div style="font-size:9px; color:#f87171; margin-top:2px;">{{ hot_cold.detail[pos][d] }}x</div>
+          </div>
+          {% endfor %}
+          {% if not hc.hot %}<span style="font-size:12px; color:var(--text-muted);">—</span>{% endif %}
+        </div>
+      </div>
+      
+      <div>
+        <span style="font-size:10px; color:var(--text-muted); display:block; margin-bottom:4px;">🧊 COLD (Belum Muncul)</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          {% for d in hc.cold %}
+          <div style="text-align:center;">
+            <div class="digit-box" style="background:rgba(59,130,246,0.1); border-color:rgba(59,130,246,0.4); color:#60a5fa; width:36px; height:40px; font-size:18px; line-height:40px;">{{ d }}</div>
+            <div style="font-size:9px; color:#60a5fa; margin-top:2px;">0x</div>
+          </div>
+          {% endfor %}
+          {% if not hc.cold %}<span style="font-size:12px; color:var(--text-muted);">—</span>{% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Sliding Window Comparison -->
+  <div class="card">
+    <div class="card-title">📈 Perbandingan Sliding Window</div>
+    <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:16px;">
+      Frekuensi digit di window berbeda: tren pendek vs panjang.
+    </div>
+    
+    {% for sw in sliding %}
+    <div style="margin-bottom:16px; padding:12px; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:8px;">
+      <div style="font-size:12px; font-weight:700; color:var(--accent-blue); margin-bottom:10px;">
+        Window {{ sw.window }} Hari <span style="font-size:10px; color:var(--text-muted); font-weight:400;">({{ sw.actual_size }} data)</span>
+      </div>
+      {% for pos in ['ribuan', 'ratusan', 'puluhan', 'satuan'] %}
+      <div style="margin-bottom:6px;">
+        <span style="font-size:10px; color:var(--text-muted); text-transform:uppercase; display:inline-block; width:60px;">{{ pos }}</span>
+        {% for d in range(10) %}
+        {% set freq_val = sw.freq[pos][d|string] %}
+        <span style="display:inline-block; width:22px; height:22px; line-height:22px; text-align:center; font-size:10px; border-radius:4px; margin:1px;
+          {% if freq_val == 0 %}background:rgba(255,255,255,0.03); color:var(--text-muted);
+          {% elif freq_val >= 2 %}background:rgba(239,68,68,0.2); color:#f87171; font-weight:700;
+          {% else %}background:rgba(255,255,255,0.06); color:var(--text-secondary);
+          {% endif %}">{{ freq_val }}</span>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+    
+    <div style="font-size:10px; color:var(--text-muted); margin-top:8px; padding:8px; background:rgba(255,255,255,0.02); border-radius:6px;">
+      💡 Angka dalam kotak = jumlah kemunculan digit (0-9) pada posisi tersebut. <span style="color:#f87171;">Merah</span> = ≥2x muncul (hot).
+    </div>
+  </div>
+</div>
+{% endif %}
+
+
+<!-- ════════ TAB 4: PREDIKSI GABUNGAN ════════ -->
 {% if tab == 'prediksi' %}
 <div class="grid-2" style="align-items:start;">
   <!-- Panel Prediksi Utama -->
@@ -355,7 +482,7 @@
 {% block scripts %}
 <script>
 const kat = "{{ kategori }}";
-const katColors = { HK: '#f6ad55', HK_LOTTO: '#fc8181', SGP: '#68d391', SDY: '#b794f4' };
+const katColors = { HK: '#f6ad55', HK_LOTTO: '#fc8181', SGP: '#68d391', SDY_LOTTO: '#b794f4' };
 const color = katColors[kat] || '#63b3ed';
 
 // ─── SCRIPT UNTUK TAB RANKING ───

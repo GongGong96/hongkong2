@@ -1,7 +1,9 @@
 from flask import Blueprint, render_template, request
 from modules.probability import generate_ranking, hitung_skor_digit, prediksi_gabungan
-from modules.preprocessing import hitung_frekuensi_digit, get_data_by_category, hitung_ganjil_genap
-from database import get_conn
+from modules.preprocessing import (
+    hitung_frekuensi_digit, get_data_by_category,
+    hitung_ganjil_genap, hitung_hot_cold, sliding_window_analysis
+)
 from config import CATEGORIES
 import json
 
@@ -12,7 +14,8 @@ bp = Blueprint("hasil_analisis", __name__)
 def index():
     kategori = request.args.get("kat", "HK").upper()
     metode   = request.args.get("metode", "weighted")
-    tab      = request.args.get("tab", "ranking")  # tab aktif: ranking | ganjilgenap | prediksi
+    tab      = request.args.get("tab", "ranking")  # tab aktif: ranking | ganjilgenap | prediksi | hotcold
+    tanggal_filter = request.args.get("tanggal")
 
     if kategori not in CATEGORIES:
         kategori = "HK"
@@ -43,26 +46,23 @@ def index():
     # ── Prediksi Gabungan ──────────────────────────────
     prediksi = prediksi_gabungan(kategori)
 
-    # Riwayat hasil analisis tersimpan
-    conn = get_conn()
-    riwayat = conn.execute(
-        """SELECT * FROM hasil_analisis WHERE kategori=? AND metode=?
-           ORDER BY created_at DESC LIMIT 10""",
-        (kategori, metode),
-    ).fetchall()
-    conn.close()
+    # ── Hot/Cold Numbers (BARU) ────────────────────────
+    hot_cold = hitung_hot_cold(kategori, window=7)
+    sliding = sliding_window_analysis(kategori, windows=[7, 14, 30])
 
     return render_template(
         "hasil_analisis.html",
         kategori=kategori,
         metode=metode,
         tab=tab,
+        tanggal_filter=tanggal_filter,
         ranking=ranking,
         skor_digit=skor_digit,
         chart_data=json.dumps(chart_data),
         gg=gg,
         gg_chart=json.dumps(gg_chart),
         prediksi=prediksi,
-        riwayat=[dict(r) for r in riwayat],
+        hot_cold=hot_cold,
+        sliding=sliding,
         categories=CATEGORIES,
     )

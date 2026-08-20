@@ -1,106 +1,105 @@
 from flask import Blueprint, render_template, request, redirect, url_for, flash
-from database import get_conn
-from modules.chi_square import uji_chi_square_digit, simpan_hasil_uji
-from modules.probability import generate_ranking
+from database import insert_data_historis, upsert_data_historis, delete_data_historis, update_data_historis, get_data_historis_for_input
 from config import CATEGORIES
-import json
 
 bp = Blueprint("input_data", __name__)
 
+HARI_LIST = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 
-@bp.route("/input-data", methods=["GET"])
+@bp.route("/input-data", methods=["GET", "POST"])
 def index():
-    conn = get_conn()
-    # Tampilkan data historis lengkap, urut terbaru dulu
-    rows = conn.execute(
-        "SELECT * FROM data_historis ORDER BY tanggal DESC, kategori ASC"
-    ).fetchall()
-    conn.close()
-
-    # Susun per tanggal
-    grouped = {}
-    for r in rows:
-        tgl = r["tanggal"]
-        if tgl not in grouped:
-            grouped[tgl] = {"tanggal": tgl, "hari": r["hari"]}
-        grouped[tgl][r["kategori"]] = r["nilai"]
-
-    table_rows = sorted(grouped.values(), key=lambda x: x["tanggal"], reverse=True)
-    return render_template("input_data.html", table_rows=table_rows, categories=CATEGORIES)
-
-
-@bp.route("/input-data/tambah", methods=["POST"])
-def tambah():
-    tanggal = request.form.get("tanggal", "").strip()
-    hari = request.form.get("hari", "").strip()
-
-    if not tanggal:
-        flash("Tanggal wajib diisi!", "error")
-        return redirect(url_for("input_data.index"))
-
-    conn = get_conn()
-    inserted = 0
-    for kat in CATEGORIES:
-        nilai = request.form.get(f"nilai_{kat}", "").strip()
-        if not nilai:
-            continue
-        if len(nilai) != 4 or not nilai.isdigit():
-            flash(f"Nilai {kat} harus 4 digit angka!", "error")
-            conn.close()
-            return redirect(url_for("input_data.index"))
-        try:
-            conn.execute(
-                "INSERT OR REPLACE INTO data_historis (tanggal, hari, kategori, nilai) VALUES (?,?,?,?)",
-                (tanggal, hari, kat, nilai),
-            )
-            inserted += 1
-        except Exception as e:
-            flash(f"Error: {e}", "error")
-
-    conn.commit()
-    conn.close()
-
-    if inserted > 0:
-        # Trigger analisis otomatis setelah input baru
-        for kat in CATEGORIES:
-            nilai = request.form.get(f"nilai_{kat}", "").strip()
-            if nilai:
+    if request.method == "POST":
+        mode = request.form.get("mode", "bulk")
+        
+        if mode == "bulk":
+            # ── Bulk Input: 1 tanggal, 4 kategori sekaligus ──
+            tanggal = request.form.get("tanggal")
+            hari = request.form.get("hari")
+            
+            if not tanggal or not hari:
+                flash("Tanggal dan Hari harus diisi", "error")
+                return redirect(url_for("input_data.index"))
+            
+            count = 0
+            errors = []
+            for kat in CATEGORIES:
+                nilai = request.form.get(f"nilai_{kat}", "").strip()
+                if not nilai:
+                    continue  # Skip kategori yang kosong (tidak wajib semua diisi)
+                
+                if len(nilai) != 4 or not nilai.isdigit():
+                    errors.append(f"{kat}: harus 4 digit angka")
+                    continue
+                
                 try:
-                    hasil_uji = uji_chi_square_digit(kat)
-                    simpan_hasil_uji(kat, hasil_uji)
-                    _simpan_ranking(kat)
-                except Exception:
-                    pass
-        flash(f"✅ Berhasil menambah {inserted} data. Analisis diperbarui otomatis!", "success")
-    return redirect(url_for("input_data.index"))
-
-
-@bp.route("/input-data/hapus/<int:item_id>", methods=["POST"])
-def hapus(item_id):
-    conn = get_conn()
-    conn.execute("DELETE FROM data_historis WHERE id=?", (item_id,))
-    conn.commit()
-    conn.close()
-    flash("Data berhasil dihapus.", "success")
-    return redirect(url_for("input_data.index"))
-
-
-def _simpan_ranking(kategori: str):
-    """Helper: generate & simpan ranking ke hasil_analisis."""
-    from datetime import date
-    ranking = generate_ranking(kategori, metode="weighted", top_n=10)
-    if not ranking:
-        return
-    top_nomor, top_skor = ranking[0]
-    ranking_json = json.dumps(ranking)
-    today = date.today().isoformat()
-
-    conn = get_conn()
-    conn.execute(
-        """INSERT OR REPLACE INTO hasil_analisis
-           (tanggal_analisis, kategori, nomor_kandidat, skor_probabilitas, ranking_lengkap, metode)
-           VALUES (?,?,?,?,?,?)""",
-        (today, kategori, top_nomor, top_skor, ranking_json, "weighted"),
+                    upsert_data_historis(tanggal, hari, kat, nilai)
+                    count += 1
+                except Exception as e:
+                    errors.append(f"{kat}: {e}")
+            
+            if count > 0:
+                flash(f"{count} data berhasil disimpan untuk tanggal {tanggal}!", "success")
+            if errors:
+                flash("Error: " + " | ".join(errors), "error")
+            if count == 0 and not errors:
+                flash("Tidak ada data yang diinput. Isi minimal 1 kategori.", "error")
+        
+        else:
+            # ── Single Input (legacy fallback) ──
+            tanggal = request.form.get("tanggal")
+            hari = request.form.get("hari")
+            kategori = request.form.get("kategori")
+            nilai = request.form.get("nilai")
+            
+            if not tanggal or not hari or not kategori or not nilai:
+                flash("Semua field harus diisi", "error")
+                return redirect(url_for("input_data.index"))
+                
+            if len(nilai) != 4 or not nilai.isdigit():
+                flash("Nilai harus berupa 4 digit angka", "error")
+                return redirect(url_for("input_data.index"))
+                
+            try:
+                insert_data_historis(tanggal, hari, kategori, nilai)
+                flash("Data berhasil ditambahkan!", "success")
+            except Exception as e:
+                err_msg = str(e)
+                if "duplicate" in err_msg.lower() or "unique" in err_msg.lower() or "23505" in err_msg:
+                    flash(f"Data untuk kategori {kategori} pada tanggal {tanggal} sudah ada!", "error")
+                else:
+                    flash(f"Terjadi kesalahan: {e}", "error")
+            
+        return redirect(url_for("input_data.index"))
+        
+    # Ambil data terbaru untuk tabel history
+    riwayat = get_data_historis_for_input(limit=50)
+    
+    return render_template(
+        "input_data.html",
+        categories=CATEGORIES,
+        hari_list=HARI_LIST,
+        riwayat=riwayat
     )
-    conn.commit()
-    conn.close()
+
+@bp.route("/input-data/delete/<int:id>", methods=["POST"])
+def delete(id):
+    try:
+        delete_data_historis(id)
+        flash("Data berhasil dihapus!", "success")
+    except Exception as e:
+        flash(f"Gagal menghapus data: {e}", "error")
+    return redirect(url_for("input_data.index"))
+
+@bp.route("/input-data/edit/<int:id>", methods=["POST"])
+def edit(id):
+    nilai_baru = request.form.get("nilai")
+    if not nilai_baru or len(nilai_baru) != 4 or not nilai_baru.isdigit():
+        flash("Nilai baru harus berupa 4 digit angka", "error")
+        return redirect(url_for("input_data.index"))
+        
+    try:
+        update_data_historis(id, nilai_baru)
+        flash("Data berhasil diupdate!", "success")
+    except Exception as e:
+        flash(f"Gagal mengupdate data: {e}", "error")
+    return redirect(url_for("input_data.index"))

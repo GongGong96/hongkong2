@@ -4,19 +4,25 @@ Menghitung frekuensi tiap angka/digit dari data historis.
 Analisis dilakukan pada level digit: angka 0-9 per posisi (ribuan, ratusan, puluhan, satuan)
 """
 
-from database import get_conn
+from database import get_data_historis
 from config import DECAY_FACTOR
 import numpy as np
+
+from flask import g
 
 
 def get_data_by_category(kategori: str):
     """Ambil semua data historis untuk satu kategori, diurutkan dari terlama ke terbaru."""
-    conn = get_conn()
-    rows = conn.execute(
-        "SELECT tanggal, nilai FROM data_historis WHERE kategori=? ORDER BY tanggal ASC",
-        (kategori,),
-    ).fetchall()
-    conn.close()
+    try:
+        tanggal_filter = getattr(g, 'tanggal_filter', None)
+    except Exception:
+        tanggal_filter = None
+
+    rows = get_data_historis(
+        kategori=kategori,
+        tanggal_filter=tanggal_filter,
+        order_asc=True
+    )
     return [(r["tanggal"], r["nilai"]) for r in rows]
 
 
@@ -176,3 +182,136 @@ def hitung_ganjil_genap(kategori: str):
         "tren_10": tren_10,
         "detail_terakhir": list(reversed(detail_terakhir)),  # terbaru di atas
     }
+
+
+def hitung_transisi_digit(kategori: str):
+    """
+    Menghitung probabilitas transisi Markov (pola ikutan) per posisi.
+    Jika hari ini digit X, berapa sering besoknya digit Y?
+    Returns: { posisi: { digit_sekarang: { digit_berikutnya: frekuensi } } }
+    """
+    data = get_data_by_category(kategori)
+    posisi_nama = ["ribuan", "ratusan", "puluhan", "satuan"]
+    
+    # Inisialisasi matriks
+    transisi = {p: {str(d1): {str(d2): 0.0 for d2 in range(10)} for d1 in range(10)} for p in posisi_nama}
+    
+    if len(data) < 2:
+        return transisi
+
+    # Hitung frekuensi transisi dengan decay factor (yang terbaru lebih berbobot)
+    N = len(data)
+    for i in range(N - 1):
+        _, nilai_sekarang = data[i]
+        _, nilai_besok = data[i + 1]
+        
+        if len(nilai_sekarang) == 4 and len(nilai_besok) == 4:
+            bobot = DECAY_FACTOR ** (N - 2 - i) # Bobot lebih besar untuk data yang lebih baru
+            for j, pos in enumerate(posisi_nama):
+                d_sekarang = nilai_sekarang[j]
+                d_besok = nilai_besok[j]
+                transisi[pos][d_sekarang][d_besok] += bobot
+
+    return transisi
+
+
+def hitung_gap_digit(kategori: str):
+    """
+    Menghitung "Gap" atau jumlah hari sejak suatu digit terakhir muncul per posisi.
+    Returns: { posisi: { digit: gap_days } }
+    Semakin besar gap, semakin lama digit tersebut tertidur (overdue).
+    """
+    data = get_data_by_category(kategori)
+    posisi_nama = ["ribuan", "ratusan", "puluhan", "satuan"]
+    
+    # Inisialisasi gap dengan nilai default (jumlah total data)
+    gap = {p: {str(d): len(data) for d in range(10)} for p in posisi_nama}
+    
+    if not data:
+        return gap
+        
+    N = len(data)
+    # Loop mundur dari data terbaru ke terlama
+    for i in range(N - 1, -1, -1):
+        _, nilai = data[i]
+        if len(nilai) == 4:
+            hari_berlalu = (N - 1) - i
+            for j, pos in enumerate(posisi_nama):
+                digit = nilai[j]
+                # Jika gap masih default (belum ketemu), update dengan hari berlalu
+                if gap[pos][digit] == N:
+                    gap[pos][digit] = hari_berlalu
+                    
+    return gap
+
+
+# ─── FITUR BARU: Hot/Cold Numbers ──────────────────────
+def hitung_hot_cold(kategori: str, window: int = 7):
+    """
+    Analisis Hot/Cold digit berdasarkan window terakhir.
+    Hot = digit yang muncul >= rata-rata dalam window terakhir.
+    Cold = digit yang muncul 0 kali atau < rata-rata dalam window.
+
+    Returns:
+        dict: {
+            'per_posisi': { 'ribuan': {'hot': [...], 'cold': [...]}, ... },
+            'window': int,
+            'detail': { 'ribuan': { '0': freq, '1': freq, ... }, ... }
+        }
+    """
+    data = get_data_by_category(kategori)
+    posisi_nama = ["ribuan", "ratusan", "puluhan", "satuan"]
+
+    # Ambil data terakhir sejumlah window
+    recent = data[-window:] if len(data) >= window else data
+
+    freq = {p: {str(d): 0 for d in range(10)} for p in posisi_nama}
+    for _, nilai in recent:
+        if len(nilai) == 4:
+            for i, pos in enumerate(posisi_nama):
+                freq[pos][nilai[i]] += 1
+
+    per_posisi = {}
+    for pos in posisi_nama:
+        values = list(freq[pos].values())
+        avg = sum(values) / 10 if values else 0
+        hot = sorted([d for d, f in freq[pos].items() if f > avg],
+                     key=lambda d: freq[pos][d], reverse=True)
+        cold = sorted([d for d, f in freq[pos].items() if f == 0],
+                      key=lambda d: d)
+        warm = sorted([d for d, f in freq[pos].items() if 0 < f <= avg],
+                      key=lambda d: freq[pos][d])
+        per_posisi[pos] = {'hot': hot, 'cold': cold, 'warm': warm}
+
+    return {
+        'per_posisi': per_posisi,
+        'window': len(recent),
+        'detail': freq,
+    }
+
+
+def sliding_window_analysis(kategori: str, windows=None):
+    """
+    Analisis sliding window untuk beberapa ukuran window.
+    Membandingkan frekuensi digit antara window pendek (tren) vs panjang (baseline).
+
+    Returns:
+        list of { 'window': n, 'freq': { 'ribuan': {...}, ... } }
+    """
+    if windows is None:
+        windows = [7, 14, 30]
+
+    data = get_data_by_category(kategori)
+    posisi_nama = ["ribuan", "ratusan", "puluhan", "satuan"]
+    results = []
+
+    for w in windows:
+        recent = data[-w:] if len(data) >= w else data
+        freq = {p: {str(d): 0 for d in range(10)} for p in posisi_nama}
+        for _, nilai in recent:
+            if len(nilai) == 4:
+                for i, pos in enumerate(posisi_nama):
+                    freq[pos][nilai[i]] += 1
+        results.append({'window': w, 'actual_size': len(recent), 'freq': freq})
+
+    return results

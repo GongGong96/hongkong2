@@ -20,6 +20,7 @@
   --hk_lotto-color: var(--accent-red);
   --sgp-color:     #68d391;
   --sdy-color:     #b794f4;
+  --sdy_lotto-color: #b794f4;
 
   --text-primary:  #f7fafc;
   --text-secondary:#a0aec0;
@@ -194,6 +195,7 @@ body {
 .stat-card.hk_lotto::before { background: var(--hk_lotto-color); }
 .stat-card.sgp::before { background: var(--sgp-color); }
 .stat-card.sdy::before { background: var(--sdy-color); }
+.stat-card.sdy_lotto::before { background: var(--sdy_lotto-color); }
 .stat-card.blue::before { background: var(--accent-blue); }
 .stat-card.purple::before { background: var(--accent-purple); }
 
@@ -203,6 +205,7 @@ body {
 .stat-value.hk_lotto { color: var(--hk_lotto-color); }
 .stat-value.sgp { color: var(--sgp-color); }
 .stat-value.sdy { color: var(--sdy-color); }
+.stat-value.sdy_lotto { color: var(--sdy_lotto-color); }
 .stat-meta { font-size: 11px; color: var(--text-muted); }
 
 /* ─── Grid Layouts ────────────────────────────────── */
@@ -247,6 +250,7 @@ tbody td.mono { font-family: 'JetBrains Mono'; font-size: 13px; }
 .badge-hk_lotto { background: rgba(252,129,129,0.15); color: var(--hk_lotto-color); border: 1px solid rgba(252,129,129,0.3); }
 .badge-sgp { background: rgba(104,211,145,0.15); color: var(--sgp-color); border: 1px solid rgba(104,211,145,0.3); }
 .badge-sdy { background: rgba(183,148,244,0.15); color: var(--sdy-color); border: 1px solid rgba(183,148,244,0.3); }
+.badge-sdy_lotto { background: rgba(183,148,244,0.15); color: var(--sdy_lotto-color); border: 1px solid rgba(183,148,244,0.3); }
 .badge-success { background: rgba(104,211,145,0.15); color: var(--accent-green); border: 1px solid rgba(104,211,145,0.3); }
 .badge-warning { background: rgba(246,173,85,0.15); color: var(--accent-gold); border: 1px solid rgba(246,173,85,0.3); }
 .badge-danger { background: rgba(252,129,129,0.15); color: var(--accent-red); border: 1px solid rgba(252,129,129,0.3); }
@@ -334,6 +338,7 @@ select.form-control option { background: var(--bg-secondary); }
 .tab-btn.hk_lotto.active { color: var(--hk_lotto-color); }
 .tab-btn.sgp.active { color: var(--sgp-color); }
 .tab-btn.sdy.active { color: var(--sdy-color); }
+.tab-btn.sdy_lotto.active { color: var(--sdy_lotto-color); }
 
 /* ─── Progress Bar ────────────────────────────────── */
 .progress-bar {
@@ -350,6 +355,7 @@ select.form-control option { background: var(--bg-secondary); }
 .progress-fill.hk_lotto { background: var(--hk_lotto-color); }
 .progress-fill.sgp { background: var(--sgp-color); }
 .progress-fill.sdy { background: var(--sdy-color); }
+.progress-fill.sdy_lotto { background: var(--sdy_lotto-color); }
 .progress-fill.blue { background: var(--accent-blue); }
 
 /* ─── Number Display ──────────────────────────────── */
@@ -375,6 +381,7 @@ select.form-control option { background: var(--bg-secondary); }
 .digit-box.hk_lotto { border-color: rgba(252,129,129,0.4); color: var(--hk_lotto-color); }
 .digit-box.sgp { border-color: rgba(104,211,145,0.4); color: var(--sgp-color); }
 .digit-box.sdy { border-color: rgba(183,148,244,0.4); color: var(--sdy-color); }
+.digit-box.sdy_lotto { border-color: rgba(183,148,244,0.4); color: var(--sdy_lotto-color); }
 
 /* ─── Ranking List ────────────────────────────────── */
 .ranking-item {

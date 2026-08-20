@@ -5,7 +5,7 @@ Hipotesis nol (H0): distribusi nomor adalah acak seragam (uniform).
 """
 
 from modules import stats_utils as stats
-from database import get_conn
+from database import insert_uji_keacakan, get_riwayat_uji as db_get_riwayat
 from modules.preprocessing import hitung_frekuensi_digit
 from datetime import date
 import numpy as np
@@ -60,7 +60,6 @@ def uji_chi_square_digit(kategori: str):
 
 def simpan_hasil_uji(kategori: str, hasil: dict):
     """Simpan ringkasan hasil uji ke tabel uji_keacakan."""
-    conn = get_conn()
     today = date.today().isoformat()
 
     # Ambil nilai dari posisi 'ribuan' sebagai representasi
@@ -69,26 +68,9 @@ def simpan_hasil_uji(kategori: str, hasil: dict):
     p_val = pos.get("p_value", 0)
     df = pos.get("df", 9)
 
-    conn.execute(
-        """INSERT INTO uji_keacakan (tanggal_uji, kategori, chi_square_value, p_value, df, kesimpulan)
-           VALUES (?,?,?,?,?,?)""",
-        (today, kategori, chi2, p_val, df, hasil["kesimpulan_global"]),
-    )
-    conn.commit()
-    conn.close()
+    insert_uji_keacakan(today, kategori, chi2, p_val, df, hasil["kesimpulan_global"])
 
 
 def get_riwayat_uji(kategori: str = None, limit: int = 20):
     """Ambil riwayat uji keacakan dari database."""
-    conn = get_conn()
-    if kategori:
-        rows = conn.execute(
-            "SELECT * FROM uji_keacakan WHERE kategori=? ORDER BY created_at DESC LIMIT ?",
-            (kategori, limit),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT * FROM uji_keacakan ORDER BY created_at DESC LIMIT ?", (limit,)
-        ).fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    return db_get_riwayat(kategori=kategori, limit=limit)

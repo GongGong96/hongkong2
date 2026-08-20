@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Lab Benchmark{% endblock %}
+{% block topbar_title %}Laboratorium Benchmark Otomatis{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Laboratorium Benchmark Otomatis</h1>
+  <p>Uji coba akurasi algoritma prediksi (Weighted vs Simple vs Hibrida) dengan data masa lalu.</p>
+</div>
+
+<div class="card mb-24">
+  <div class="card-title">⚙️ Konfigurasi Uji Coba</div>
+  <form method="POST" action="{{ url_for('benchmark.index') }}" class="flex items-center gap-16" style="flex-wrap:wrap;">
+    <div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;font-weight:600;">KATEGORI PASARAN</div>
+      <div class="tab-group">
+        {% for kat in categories %}
+        <a href="?kat={{ kat }}" style="text-decoration:none;" onclick="event.preventDefault(); document.getElementById('kategoriInput').value='{{ kat }}'; document.querySelectorAll('.kat-btn').forEach(b=>b.classList.remove('active')); this.children[0].classList.add('active');">
+          <button type="button" class="tab-btn kat-btn {{ kat.lower() }} {% if kategori == kat %}active{% endif %}">{{ kat }}</button>
+        </a>
+        {% endfor %}
+      </div>
+      <input type="hidden" name="kat" id="kategoriInput" value="{{ kategori }}">
+    </div>
+    
+    <div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;font-weight:600;">TANGGAL AWAL</div>
+      <input type="date" name="start_date" class="form-control" value="{{ start_date }}" required>
+    </div>
+    
+    <div>
+      <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;font-weight:600;">TANGGAL AKHIR</div>
+      <input type="date" name="end_date" class="form-control" value="{{ end_date }}" required>
+    </div>
+    
+    <div style="align-self: flex-end;">
+      <button type="submit" class="btn btn-primary" style="height:38px;">Mulai Pertandingan ⚔️</button>
+    </div>
+  </form>
+</div>
+
+{% if has_result %}
+<div class="page-header" style="margin-top:32px; border-top:1px solid rgba(255,255,255,0.05); padding-top:24px;">
+  <h2>🏆 Hasil Pertandingan Algoritma</h2>
+  <p>Total data yang diuji: <strong>{{ total_days }} hari keluaran</strong> (Periode: {{ start_date }} s/d {{ end_date }}) pada pasaran <strong class="badge badge-{{ kategori.lower() }}">{{ kategori }}</strong></p>
+</div>
+
+<!-- LEADERBOARD -->
+<div class="stats-grid mb-24">
+  {% for m in ['hibrida', 'weighted', 'simple'] %}
+  {% set res = summary_results[m] %}
+  <div class="stat-card {% if m == 'hibrida' %}purple{% elif m == 'weighted' %}blue{% else %}green{% endif %}">
+    <div class="stat-label" style="text-transform:uppercase;">Metode {{ m }} {% if m == 'hibrida' %}🔥{% endif %}</div>
+    
+    <div style="margin-top:12px; margin-bottom:12px;">
+      <!-- 4D -->
+      <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:12px;">
+        <span style="color:var(--text-secondary);">Akurasi 4D (Sempurna)</span>
+        <span style="font-weight:700;">{{ res.hits_4d }} tembus ({{ res.pct_4d }}%)</span>
+      </div>
+      <div class="progress-bar" style="height:6px; margin-bottom:10px;">
+        <div class="progress-fill {% if m == 'hibrida' %}purple{% elif m == 'weighted' %}blue{% else %}green{% endif %}" style="width:{{ res.pct_4d * 5 }}%;"></div>
+      </div>
+      
+      <!-- 3D -->
+      <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:12px;">
+        <span style="color:var(--text-secondary);">Akurasi 3D (3 digit cocok)</span>
+        <span style="font-weight:700;">{{ res.hits_3d }} tembus ({{ res.pct_3d }}%)</span>
+      </div>
+      <div class="progress-bar" style="height:6px; margin-bottom:10px;">
+        <div class="progress-fill {% if m == 'hibrida' %}purple{% elif m == 'weighted' %}blue{% else %}green{% endif %}" style="width:{{ res.pct_3d * 3 }}%; opacity:0.85;"></div>
+      </div>
+      
+      <!-- 2D -->
+      <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:12px;">
+        <span style="color:var(--text-secondary);">Akurasi 2D (Buntut)</span>
+        <span style="font-weight:700;">{{ res.hits_2d }} tembus ({{ res.pct_2d }}%)</span>
+      </div>
+      <div class="progress-bar" style="height:6px; margin-bottom:10px;">
+        <div class="progress-fill {% if m == 'hibrida' %}purple{% elif m == 'weighted' %}blue{% else %}green{% endif %}" style="width:{{ res.pct_2d * 2 }}%; opacity:0.7;"></div>
+      </div>
+      
+      <!-- Digit Accuracy -->
+      <div style="display:flex; justify-content:space-between; margin-bottom:4px; font-size:12px;">
+        <span style="color:var(--text-secondary);">Avg Digit Cocok (Top-1)</span>
+        <span style="font-weight:700;">{{ res.avg_digit }}/4 ({{ res.digit_pct }}%)</span>
+      </div>
+      <div class="progress-bar" style="height:6px; margin-bottom:10px;">
+        <div class="progress-fill {% if m == 'hibrida' %}purple{% elif m == 'weighted' %}blue{% else %}green{% endif %}" style="width:{{ res.digit_pct }}%;"></div>
+      </div>
+    </div>
+    
+    <!-- Baseline Comparison -->
+    <div style="border-top:1px solid rgba(255,255,255,0.08); padding-top:10px; font-size:11px;">
+      <div style="color:var(--text-muted); margin-bottom:6px; font-weight:600;">VS BASELINE (RANDOM GUESS)</div>
+      <div style="display:flex; gap:12px;">
+        <span>2D: <strong style="color:{% if res.lift_2d > 1 %}#4ade80{% else %}#f87171{% endif %};">{{ res.lift_2d }}x</strong></span>
+        <span>Digit: <strong style="color:{% if res.lift_digit > 1 %}#4ade80{% else %}#f87171{% endif %};">{{ res.lift_digit }}x</strong></span>
+      </div>
+      <div style="color:var(--text-muted); margin-top:4px; font-size:10px;">
+        Baseline: 2D={{ baseline.pct_2d }}%, Digit={{ baseline.digit_pct }}%
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- LOG HARIAN -->
+<div class="card">
+  <div class="card-title">📝 Log Uji Coba Harian</div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Tanggal</th>
+          <th>Hasil Asli</th>
+          <th>Hibrida 🔥</th>
+          <th>Weighted ⚖️</th>
+          <th>Simple 📊</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in daily_logs %}
+        <tr>
+          <td class="mono">{{ log.tanggal }}</td>
+          <td><span class="digit-box {{ kategori.lower() }}" style="width:auto; padding:4px 12px; font-size:16px;">{{ log.actual }}</span></td>
+          
+          {% for m in ['hibrida', 'weighted', 'simple'] %}
+          <td>
+            {% set m_log = log.methods[m] %}
+            <div style="font-size:11px; margin-bottom:4px; color:var(--text-secondary);">Top #1: {{ m_log.top_prediksi }} <span style="opacity:0.6;">({{ m_log.digit_match }}/4)</span></div>
+            {% if m_log.hit_4d %}
+              <span class="badge badge-success">🎯 4D Tembus!</span>
+            {% elif m_log.hit_3d %}
+              <span class="badge" style="background:rgba(251,191,36,0.15); color:#fbbf24;">⭐ 3D Cocok</span>
+            {% elif m_log.hit_2d %}
+              <span class="badge badge-warning">✨ 2D Tembus</span>
+            {% else %}
+              <span class="badge" style="background:rgba(255,255,255,0.05); color:var(--text-muted);">❌ Meleset</span>
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}

@@ -17,14 +17,16 @@ def hitung_skor_digit(kategori: str, metode: str = "weighted"):
     Hitung skor probabilitas per digit (0-9) untuk setiap posisi.
 
     Args:
-        kategori: "HK", "SGP", atau "SDY"
+        kategori: "HK", "SGP", atau "SDY_LOTTO"
         metode: "simple" atau "weighted"
 
     Returns:
         dict per posisi: { 'ribuan': {'0': 0.12, '1': 0.09, ...}, ... }
         Nilai adalah probabilitas (0.0 – 1.0)
     """
-    if metode == "weighted":
+    if metode == "hibrida":
+        return hitung_skor_hibrida(kategori)
+    elif metode == "weighted":
         freq_map = hitung_frekuensi_weighted(kategori)
     else:
         freq_map = hitung_frekuensi_digit(kategori)
@@ -38,6 +40,87 @@ def hitung_skor_digit(kategori: str, metode: str = "weighted"):
             skor[posisi] = {
                 d: round(v / total, 6) for d, v in freq_dict.items()
             }
+    return skor
+
+
+def hitung_skor_hibrida(kategori: str):
+    """
+    Hitung skor probabilitas Hibrida (Super).
+    Menggabungkan:
+    1. Weighted Frequency (40%)
+    2. Markov Chain / Transisi Pola (40%)
+    3. Gap Analysis / Angka Telat (20%)
+    4. Bonus Ganjil/Genap
+    """
+    from modules.preprocessing import (
+        hitung_transisi_digit,
+        hitung_gap_digit,
+        hitung_ganjil_genap,
+        get_data_by_category
+    )
+    
+    posisi_nama = ["ribuan", "ratusan", "puluhan", "satuan"]
+    skor = {p: {str(d): 0.0 for d in range(10)} for p in posisi_nama}
+    
+    data = get_data_by_category(kategori)
+    if not data:
+        return skor
+        
+    # 1. Skor Weighted (Normalisasi 0-1)
+    freq_map = hitung_frekuensi_weighted(kategori)
+    skor_w = {}
+    for pos, freq_dict in freq_map.items():
+        total = sum(freq_dict.values())
+        skor_w[pos] = {d: (v / total if total > 0 else 0) for d, v in freq_dict.items()}
+        
+    # 2. Skor Markov (Normalisasi 0-1)
+    transisi = hitung_transisi_digit(kategori)
+    # Cari tahu digit terakhir yang keluar untuk setiap posisi
+    _, nilai_terakhir = data[-1]
+    
+    skor_m = {p: {str(d): 0.0 for d in range(10)} for p in posisi_nama}
+    if len(nilai_terakhir) == 4:
+        for i, pos in enumerate(posisi_nama):
+            digit_terakhir = nilai_terakhir[i]
+            t_dict = transisi[pos][digit_terakhir]
+            total_t = sum(t_dict.values())
+            skor_m[pos] = {d: (v / total_t if total_t > 0 else 0) for d, v in t_dict.items()}
+            
+    # 3. Skor Gap (Normalisasi: gap lebih besar = skor lebih tinggi)
+    gap = hitung_gap_digit(kategori)
+    skor_g = {p: {str(d): 0.0 for d in range(10)} for p in posisi_nama}
+    for pos, gap_dict in gap.items():
+        max_gap = max(gap_dict.values())
+        for d, g_val in gap_dict.items():
+            skor_g[pos][d] = (g_val / max_gap) if max_gap > 0 else 0.0
+            
+    # 4. Ganjil/Genap Dominan
+    gg = hitung_ganjil_genap(kategori)
+    
+    # Penggabungan (Hibrida)
+    for pos in posisi_nama:
+        dominan = gg["per_posisi"][pos]["dominan"]
+        for d in range(10):
+            d_str = str(d)
+            # Bobot: 40% W, 40% M, 20% G
+            s_final = (skor_w[pos][d_str] * 0.40) + (skor_m[pos][d_str] * 0.40) + (skor_g[pos][d_str] * 0.20)
+            
+            # Bonus Ganjil/Genap
+            is_ganjil = d % 2 != 0
+            if (is_ganjil and dominan == "ganjil") or (not is_ganjil and dominan == "genap"):
+                s_final *= 1.10 # Bonus 10% jika sesuai pola dominan
+            else:
+                s_final *= 0.90 # Penalti 10% jika melawan arus
+                
+            skor[pos][d_str] = round(s_final, 6)
+            
+    # Normalisasi ulang akhir agar total skor per posisi = 1.0 (opsional tapi bagus untuk persentase)
+    for pos in posisi_nama:
+        total = sum(skor[pos].values())
+        if total > 0:
+            for d in skor[pos]:
+                skor[pos][d] = round(skor[pos][d] / total, 6)
+                
     return skor
 
 

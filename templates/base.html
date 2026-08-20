@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Sistem Analisis Pola dan Uji Keacakan Deret Nomor HK SGP SDY berbasis statistik Chi-square">
+  <meta name="description" content="Sistem Analisis Pola dan Uji Keacakan Deret Nomor HK SGP SDY LOTTO berbasis statistik Chi-square">
   <title>{% block title %}NumAnalytica{% endblock %} — Sistem Analisis Nomor</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
@@ -19,7 +19,7 @@
     <div class="logo-icon">📊</div>
     <div class="logo-text">
       NumAnalytica
-      <span>v1.0 · HK / HK Lotto / SGP / SDY</span>
+      <span>v1.0 · HK / HK Lotto / SGP / SDY Lotto</span>
     </div>
   </div>
 
@@ -32,7 +32,7 @@
 
   <a href="{{ url_for('input_data.index') }}"
      class="nav-link {% if request.endpoint and 'input_data' in request.endpoint %}active{% endif %}">
-    <span class="nav-icon">➕</span> Input Data
+    <span class="nav-icon">⌨️</span> Input Data Manual
   </a>
 
   <div class="nav-section" style="margin-top:12px;">Analisis</div>
@@ -52,6 +52,13 @@
     <span class="nav-icon">🔍</span> Cek Skor Nomor
   </a>
 
+  <div class="nav-section" style="margin-top:12px;">Laboratorium</div>
+
+  <a href="{{ url_for('benchmark.index') }}"
+     class="nav-link {% if request.endpoint and 'benchmark' in request.endpoint %}active{% endif %}">
+    <span class="nav-icon">⚔️</span> Benchmark Harian
+  </a>
+
   <div class="sidebar-footer">
     <div class="disclaimer">
       ⚠️ Hasil analisis bersifat deskriptif statistik. Bukan jaminan atau prediksi hasil aktual.
@@ -69,8 +76,23 @@
       <div class="topbar-title">{% block topbar_title %}Sistem Analisis Nomor{% endblock %}</div>
     </div>
     <div class="flex items-center gap-12">
-      <span class="live-dot"></span>
-      <span class="topbar-meta" id="live-clock"></span>
+      <form action="" method="GET" style="margin:0; display:flex; align-items:center; gap:8px;" id="globalDateForm">
+        <!-- Preserve other query params like kat, metode, tab -->
+        <input type="hidden" name="kat" value="{{ request.args.get('kat', '') }}">
+        <input type="hidden" name="metode" value="{{ request.args.get('metode', '') }}">
+        <input type="hidden" name="tab" value="{{ request.args.get('tab', '') }}">
+        
+        <span class="live-dot" {% if g.tanggal_filter %}style="background: #facc15; box-shadow: 0 0 8px #facc15;"{% endif %}></span>
+        <input type="date" name="tanggal" value="{{ g.tanggal_filter or '' }}" 
+               class="form-control text-sm" 
+               style="padding: 4px 8px; width:130px; height:auto; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:var(--text-primary); cursor:pointer;"
+               onchange="document.getElementById('globalDateForm').submit();"
+               title="Pilih tanggal untuk melihat riwayat (Backtesting)">
+        {% if g.tanggal_filter %}
+        <a href="{{ request.path }}?kat={{ request.args.get('kat', '') }}&metode={{ request.args.get('metode', '') }}&tab={{ request.args.get('tab', '') }}" 
+           style="color:#facc15; text-decoration:none; font-size:12px; margin-left:4px;" title="Kembali ke Terkini">✕</a>
+        {% endif %}
+      </form>
     </div>
   </header>
 
@@ -95,16 +117,6 @@
 </div>
 
 <script>
-  // Live clock
-  function updateClock() {
-    const now = new Date();
-    document.getElementById('live-clock').textContent =
-      now.toLocaleDateString('id-ID', {weekday:'short', day:'2-digit', month:'short', year:'numeric'})
-      + ' · ' + now.toLocaleTimeString('id-ID');
-  }
-  updateClock();
-  setInterval(updateClock, 1000);
-
   // Chart.js defaults
   Chart.defaults.color = '#a0aec0';
   Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
